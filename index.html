@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#F3F5F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1317" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="color-scheme" content="light dark">
+<title>Tríadas diatónicas en el mástil</title>
+<style>
+:root{
+  --bg:#F3F5F7; --panel:#FFFFFF; --fg:#14181C; --muted:#56616B; --line:#B7C0C8; --nut:#14181C; --on:#14181C; --onfg:#FFFFFF;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0F1317; --panel:#171C21; --fg:#E9EDF0; --muted:#98A3AD; --line:#3A444D; --nut:#E9EDF0; --on:#E9EDF0; --onfg:#0F1317; }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.4;
+  padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+}
+main{max-width:480px;margin:0 auto}
+h1{font-size:20px;font-weight:600;margin:0 0 2px;letter-spacing:-0.01em}
+.sub{font-size:13px;color:var(--muted);margin:0 0 14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+select{
+  font:inherit;font-size:16px;color:var(--fg);background:var(--panel);
+  border:1px solid var(--line);border-radius:10px;height:46px;padding:0 10px;width:100%;
+}
+.seg{display:grid;gap:6px;margin-bottom:10px}
+.seg.c3{grid-template-columns:repeat(3,1fr)}
+.seg.c2{grid-template-columns:repeat(2,1fr)}
+.seg button{
+  font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  min-height:48px;padding:6px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:14px;
+}
+.seg button small{font-size:11px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--on);color:var(--onfg);border-color:var(--on)}
+.seg button[aria-pressed="true"] small{color:inherit;opacity:.8}
+button:focus-visible,select:focus-visible{outline:3px solid #5B6FD8;outline-offset:2px}
+.title{font-size:15px;font-weight:600;margin:14px 0 6px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.chip{flex:0 0 auto;font-size:12px;font-weight:600;padding:5px 10px;border-radius:14px;scroll-snap-align:start;white-space:nowrap}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px 4px 10px;margin-top:4px}
+svg{display:block;width:100%;height:auto;margin:0 auto}
+.hint{font-size:12px;color:var(--muted);margin:10px 2px 0}
+html{touch-action:manipulation}
+body{padding-bottom:calc(92px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+button,.title,.chips{user-select:none;-webkit-user-select:none}
+.dock{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:8px max(14px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.dock .seg{max-width:480px;margin:0 auto}
+.dock .seg button{min-height:56px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Tríadas diatónicas en el mástil</h1>
+  <p class="sub">Tres cuerdas, los 7 grados encadenados de grave a agudo.</p>
+
+  <div class="grid">
+    <label class="f">Tónica<select id="root"></select></label>
+    <label class="f">Modo<select id="mode"></select></label>
+    <label class="f">Cuerdas<select id="set"></select></label>
+    <label class="f">Hasta el traste<select id="fr"></select></label>
+  </div>
+
+  <div class="seg c2" id="lab" role="group" aria-label="Etiquetas"></div>
+
+  <div class="title" id="title"></div>
+  <div class="chips" id="chips" aria-label="Secuencia de acordes"></div>
+
+  <div class="panel"><div id="fb"></div></div>
+  <p class="hint">Círculo lleno: fundamental. Anillo: tercera y quinta. Cada color es un grado y se repite cada octava.</p>
+</main>
+<div class="dock"><div class="seg c3" id="inv" role="group" aria-label="Inversión"></div></div>
+
+<script>
+var L=['C','D','E','F','G','A','B'],NAT=[0,2,4,5,7,9,11],MAJ=[0,2,4,5,7,9,11];
+var T=[['C',0,0],['C#',0,1],['Db',1,1],['D',1,2],['Eb',2,3],['E',2,4],['F',3,5],['F#',3,6],['Gb',4,6],['G',4,7],['Ab',5,8],['A',5,9],['Bb',6,10],['B',6,11]];
+var M=[['Mayor (jónico)',[0,2,4,5,7,9,11]],['Dórico',[0,2,3,5,7,9,10]],['Frigio',[0,1,3,5,7,8,10]],['Lidio',[0,2,4,6,7,9,11]],['Mixolidio',[0,2,4,5,7,9,10]],['Menor natural (eólico)',[0,2,3,5,7,8,10]],['Locrio',[0,1,3,5,6,8,10]]];
+var RN=['I','II','III','IV','V','VI','VII'];
+var DC=[['#E0414A','#FFFFFF'],['#F28C28','#2A1500'],['#E8C515','#2A2200'],['#2E9E4F','#FFFFFF'],['#3DB5A8','#04302C'],['#5B6FD8','#FFFFFF'],['#B24BCF','#FFFFFF']];
+var SETS=[['Cuerdas 1·2·3',[3,4,5]],['Cuerdas 2·3·4',[2,3,4]],['Cuerdas 3·4·5',[1,2,3]],['Cuerdas 4·5·6',[0,1,2]]];
+var INV=[['Fundamental','R abajo'],['1ª inversión','3 abajo'],['2ª inversión','5 abajo']];
+var FRS=[12,15,17,19,21];
+var OPEN=['E','A','D','G','B','E'];
+var strs=[4,9,2,7,11,4];
+var st={ti:0,mi:0,si:0,ii:0,fl:17,show:true};
+try{var sv=JSON.parse(localStorage.getItem('triadas_movil')||'null');if(sv&&typeof sv==='object')for(var k in st)if(k in sv)st[k]=sv[k];}catch(e){}
+function save(){try{localStorage.setItem('triadas_movil',JSON.stringify(st));}catch(e){}}
+
+function fill(id,items,val,fn){var el=document.getElementById(id);el.innerHTML='';items.forEach(function(t,i){var o=document.createElement('option');o.value=i;o.textContent=fn(t,i);if(i===val)o.selected=true;el.appendChild(o);});return el;}
+var rootEl=fill('root',T,st.ti,function(t){return t[0];});
+var modeEl=fill('mode',M,st.mi,function(t){return t[0];});
+var setEl=fill('set',SETS,st.si,function(t){return t[0];});
+var frEl=fill('fr',FRS,FRS.indexOf(st.fl)<0?2:FRS.indexOf(st.fl),function(n){return 'Traste '+n;});
+rootEl.onchange=function(){st.ti=+rootEl.value;draw();};
+modeEl.onchange=function(){st.mi=+modeEl.value;draw();};
+setEl.onchange=function(){st.si=+setEl.value;draw();};
+frEl.onchange=function(){st.fl=FRS[+frEl.value];draw();};
+
+function seg(id,items,isOn,onSel){var el=document.getElementById(id);el.innerHTML='';items.forEach(function(it,i){var b=document.createElement('button');b.type='button';b.setAttribute('aria-pressed',isOn(i)?'true':'false');b.innerHTML=it[0]+(it[1]?'<small>'+it[1]+'</small>':'');b.onclick=function(){if(navigator.vibrate)navigator.vibrate(12);onSel(i);draw();};el.appendChild(b);});}
+
+function acc(a){return a===0?'':a===1?'#':a===-1?'b':a===2?'##':'bb';}
+function voicings(set,pcs,inv,fl){var out=[],lo=set[0],md=set[1],hi=set[2];
+for(var a=0;a<=fl;a++)for(var b=0;b<=fl;b++)for(var c=0;c<=fl;c++){
+if(Math.max(a,b,c)-Math.min(a,b,c)>4)continue;
+var j=[(strs[lo]+a)%12,(strs[md]+b)%12,(strs[hi]+c)%12].map(function(x){return pcs.indexOf(x);});
+if(j.indexOf(-1)>=0||j[0]===j[1]||j[1]===j[2]||j[0]===j[2]||j[0]!==inv)continue;
+out.push({f:[a,b,c],j:j,bp:strs[lo]+a});}
+return out;}
+
+function draw(){
+save();
+seg('inv',INV,function(i){return i===st.ii;},function(i){st.ii=i;});
+seg('lab',[['Función','3 · 5'],['Notas','nombres']],function(i){return (i===0)===st.show;},function(i){st.show=(i===0);});
+var t=T[st.ti],sc=M[st.mi][1],tpc=t[2],tl=t[1],notes=[],pcs=[],ch=[],fl=st.fl;
+for(var k=0;k<7;k++){var pc=(tpc+sc[k])%12,lt=(tl+k)%7,a=((pc-NAT[lt]+18)%12)-6;notes.push(L[lt]+acc(a));pcs.push(pc);}
+for(var k=0;k<7;k++){
+  var i3=(sc[(k+2)%7]-sc[k]+12)%12,i5=(sc[(k+4)%7]-sc[k]+12)%12;
+  var q=(i3===4&&i5===7)?'maj':(i3===3&&i5===7)?'min':(i3===3&&i5===6)?'dim':'aug';
+  var d=sc[k]-MAJ[k],pre=d<0?'b':d>0?'#':'',rn=RN[k];
+  if(q==='min'||q==='dim')rn=rn.toLowerCase();
+  rn=pre+rn+(q==='dim'?'°':q==='aug'?'+':'');
+  ch.push({q:q,rn:rn,nm:notes[k]+(q==='min'?'m':q==='dim'?'dim':q==='aug'?'aug':''),n:[notes[k],notes[(k+2)%7],notes[(k+4)%7]],pc:[pcs[k],pcs[(k+2)%7],pcs[(k+4)%7]]});
+}
+var S=SETS[st.si],seq=[];
+ch.forEach(function(c,k){voicings(S[1],c.pc,st.ii,fl).forEach(function(v){seq.push({c:c,v:v,k:k});});});
+seq.sort(function(a,b){return a.v.bp-b.v.bp;});
+
+document.getElementById('title').textContent=t[0]+' '+M[st.mi][0].split(' ')[0].toLowerCase()+' · '+S[0].toLowerCase()+' · '+INV[st.ii][0].toLowerCase();
+var ch_el=document.getElementById('chips');ch_el.innerHTML='';
+seq.forEach(function(e){var s=document.createElement('span');s.className='chip';s.textContent=e.c.rn+' '+e.c.nm;s.style.background=DC[e.k][0];s.style.color=DC[e.k][1];ch_el.appendChild(s);});
+
+var W=330,xs=[85,175,265],fw=0,fh=46,nutY=86,H=nutY+fl*fh+56,s='';
+var cx=function(r){return xs[r];};            /* r: 0 = cuerda más grave del grupo (izquierda) */
+var cy=function(f){return f===0?nutY-26:nutY+fh*(f-0.5);};
+s+='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Tríadas diatónicas de '+t[0]+', '+S[0]+'"><title>Tríadas diatónicas de '+t[0]+'</title>';
+var lbl=function(y,y2){var o='';for(var r=0;r<3;r++){var si=S[1][r];o+='<text x="'+xs[r]+'" y="'+y+'" text-anchor="middle" font-size="12" fill="var(--muted)">cuerda '+(6-si)+'</text><text x="'+xs[r]+'" y="'+y2+'" text-anchor="middle" font-size="13" font-weight="600" fill="var(--fg)">'+OPEN[si]+'</text>';}return o;};
+s+=lbl(16,33);
+for(var n=1;n<=fl;n++){
+  var y=nutY+fh*n,mark=[3,5,7,9,12,15,17,19,21].indexOf(n)>=0;
+  s+='<line x1="'+(xs[0]-34)+'" y1="'+y+'" x2="'+(xs[2]+34)+'" y2="'+y+'" stroke="var(--line)" stroke-width="1.5"/>';
+  s+='<text x="20" y="'+(y-fh/2+1)+'" text-anchor="middle" dominant-baseline="central" font-size="'+(mark?15:12)+'" font-weight="'+(mark?700:400)+'" fill="'+(mark?'var(--fg)':'var(--muted)')+'">'+n+'</text>';
+}
+for(var r=0;r<3;r++)s+='<line x1="'+xs[r]+'" y1="'+nutY+'" x2="'+xs[r]+'" y2="'+(nutY+fl*fh)+'" stroke="var(--muted)" stroke-width="1.6"/>';
+s+='<line x1="'+(xs[0]-34)+'" y1="'+nutY+'" x2="'+(xs[2]+34)+'" y2="'+nutY+'" stroke="var(--nut)" stroke-width="6" stroke-linecap="butt"/>';
+s+=lbl(nutY+fl*fh+22,nutY+fl*fh+40);
+
+seq.forEach(function(e){var v=e.v,pts=[];for(var k=2;k>=0;k--)pts.push(cx(k)+','+cy(v.f[k]));
+  s+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+DC[e.k][0]+'" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>';});
+seq.forEach(function(e){var v=e.v,c=e.c,col=DC[e.k];
+  var f5=c.q==='dim'?'b5':c.q==='aug'?'#5':'5',f3=(c.q==='maj'||c.q==='aug')?'3':'b3',fn=['R',f3,f5];
+  for(var k=0;k<3;k++){
+    var x=cx(k),y=cy(v.f[k]),isR=v.j[k]===0,lab=isR?c.n[0]:(st.show?fn[v.j[k]]:c.n[v.j[k]]);
+    if(isR) s+='<circle cx="'+x+'" cy="'+y+'" r="17" fill="'+col[0]+'"/><text x="'+x+'" y="'+(y+1)+'" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="700" fill="'+col[1]+'">'+lab+'</text>';
+    else s+='<circle cx="'+x+'" cy="'+y+'" r="15" style="fill:var(--panel)" stroke="'+col[0]+'" stroke-width="3.5"/><text x="'+x+'" y="'+(y+1)+'" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="600" fill="var(--fg)">'+lab+'</text>';
+  }});
+s+='</svg>';
+document.getElementById('fb').innerHTML=s;
+}
+draw();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
